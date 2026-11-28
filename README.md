@@ -1,7 +1,9 @@
-# MZS offline voting counter
+# MZS paper ballot counter
 
-Standalone counting app for 28 November 2026. The public results page is at `/`, the operator page is at `/operator`, and the interactive sample is at `/preview.html`.
+The operator enters each contested candidate's cumulative paper ballot tally. The public display refreshes every three seconds and releases the tally at 17:00 Asia/Dhaka on 28 November 2026. The sample preview uses temporary browser state.
 
-Set `DATABASE_URL` to the dedicated PostgreSQL database connection and configure `OPERATOR_KEY` as a server-side production secret. On a new database, apply `schema.sql` first. The Vercel build command `node migrate.mjs` applies `tally.sql` and copies the static site to the `public` output directory.
+- `/` — public paper ballot results
+- `/operator` — authenticated counter
+- `/preview.html` — interactive sample
 
-In the operator screen, upload verified online totals using the `ballot_no,online_votes` CSV columns. Enter each contested candidate's cumulative paper vote total and save. The public page refreshes every three seconds and releases the combined results at 17:00 Asia/Dhaka. The preview runs on sample data and keeps edits in browser memory.
+Configure the dedicated PostgreSQL connection as `DATABASE_URL` and the production operator credential as `OPERATOR_KEY`. The build command `node migrate.mjs` initializes the schema and generates the `public` directory. On first migration, existing paper counts are copied to the new table.

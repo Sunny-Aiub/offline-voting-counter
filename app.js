@@ -1,128 +1,146 @@
-const find = id => document.getElementById(id);
-const operator = location.pathname.replace(/\/$/, '') === '/operator';
+const get = id => document.getElementById(id);
+const roster = JSON.parse(get('data').textContent);
+const groups = Map.groupBy(roster, row => row.office);
 const number = new Intl.NumberFormat('bn-BD');
+const demo = location.pathname === '/preview.html';
+const tally = new Map();
+let editing = demo || location.pathname.replace(/\/$/, '') === '/operator';
+let published = demo;
 let key = '';
-let ballotFormReady = false;
-let busy = false;
 
-function element(tag, text) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  return node;
+function node(tag, label) {
+  const el = document.createElement(tag);
+  if (label !== undefined) el.textContent = label;
+  return el;
+}
+
+function unopposed(candidates) {
+  return candidates.length === 1 || (candidates[0].office === 'সহ-সভাপতি' &&
+    candidates.length === 4 && candidates[0].seats === 4);
+}
+
+if (demo) {
+  for (const candidates of groups.values()) {
+    candidates.forEach((candidate, index) => tally.set(candidate.number, Math.max(0, 65 - index * 5)));
+  }
 }
 
 async function request(payload) {
-  const response = await fetch('/api/count' + (operator ? '?operator=1' : ''), {
+  const response = await fetch('/api/count' + (editing ? '?operator=1' : ''), {
     method: payload ? 'POST' : 'GET',
-    headers: { ...(key && { Authorization: 'Bearer ' + key }), 'Content-Type': 'application/json' },
+    headers: {'Content-Type':'application/json', ...(key && {Authorization:'Bearer '+key})},
     body: payload ? JSON.stringify(payload) : undefined,
-    signal: AbortSignal.timeout(12000)
+    signal: AbortSignal.timeout(10000)
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  if (!response.ok) throw Error(result.error || 'সংযোগ পাওয়া যাচ্ছে না।');
   return result;
 }
 
-function render(data) {
-  if (!operator && !data.published) {
-    find('status').textContent = 'লাইভ ফল বিকেল ৫টায় প্রকাশ হবে (বাংলাদেশ সময়)।';
-    return;
-  }
-  const groups = Map.groupBy(data.candidates, row => row.office);
-  if (operator) {
-    find('login').hidden = true;
-    find('baseline').hidden = groups.size > 0;
-    find('ballot').hidden = groups.size === 0;
-    if (groups.size && !ballotFormReady) {
-      for (const [office, candidates] of groups) {
-        const section = element('fieldset');
-        section.append(element('legend', office + ' · সর্বোচ্চ ' + number.format(candidates[0].seats)));
-        for (const row of candidates) {
-          const box = element('input');
-          box.type = 'checkbox';
-          box.value = row.id;
-          box.addEventListener('change', () => {
-            if (section.querySelectorAll(':checked').length > row.seats) box.checked = false;
-          });
-          const label = element('label');
-          label.append(box, ' ' + row.name);
-          section.append(label);
-        }
-        find('choices').append(section);
-      }
-      ballotFormReady = true;
-    }
-  }
-  find('status').textContent = groups.size
-    ? 'গণনা করা কাগজের ব্যালট · ' + number.format(data.ballots)
-    : 'অনলাইনের চূড়ান্ত ফল যোগ করার অপেক্ষায়।';
+async function refresh() {
+  const data = await request();
+  published = data.published || data.operator;
+  tally.clear();
+  for (const [id, votes] of Object.entries(data.tally ?? {})) tally.set(Number(id), votes);
+}
+
+function render() {
+  get('heading').textContent = editing ? 'কাগজের ব্যালট গণনা' : 'কাগজের ব্যালটের ফলাফল';
+  get('operator').setAttribute('aria-pressed', editing);
+  get('viewer').setAttribute('aria-pressed', !editing);
+  get('data-label').textContent = demo ? 'প্রিভিউ · নমুনা ভোটসংখ্যা' :
+    !published ? (editing ? 'গণনাকারীর অ্যাক্সেস কী দিয়ে প্রবেশ করুন।' : 'ফলাফল বিকেল ৫টায় প্রকাশ হবে (বাংলাদেশ সময়)।') :
+    editing ? 'প্রতি প্রার্থীর এ পর্যন্ত গণনা করা মোট ভোট লিখুন।' : 'প্রার্থীভিত্তিক কাগজের ভোট';
+  if (!published) return;
   const cards = [];
   for (const [office, candidates] of groups) {
-    const card = element('article');
-    const table = element('table');
+    const card = node('article');
+    const table = node('table');
+    const uncontested = unopposed(candidates);
     const head = table.createTHead().insertRow();
-    for (const text of ['প্রার্থী', 'অনলাইন', 'কাগজ', 'মোট']) head.append(element('th', text));
+    head.append(node('th', 'প্রার্থী'), node('th', uncontested ? 'অবস্থা' : 'কাগজের ভোট'));
     const body = table.createTBody();
-    for (const row of candidates) {
-      const line = body.insertRow();
-      for (const value of [row.name, row.onlineVotes, row.paperVotes, row.onlineVotes + row.paperVotes]) {
-        line.append(element('td', typeof value === 'number' ? number.format(value) : value));
+    const ordered = editing || uncontested ? candidates : [...candidates].sort((a, b) =>
+      (tally.get(b.number) ?? 0) - (tally.get(a.number) ?? 0) || a.number - b.number);
+    for (const candidate of ordered) {
+      const row = body.insertRow();
+      const identity = node('div');
+      identity.className = 'candidate';
+      const photo = node('img');
+      photo.src = candidate.photo;
+      photo.alt = '';
+      photo.loading = 'lazy';
+      const name = node('div', candidate.name);
+      name.append(node('small', 'ব্যালট ' + number.format(candidate.number)));
+      identity.append(photo, name);
+      row.insertCell().append(identity);
+      const votes = tally.get(candidate.number) ?? 0;
+      if (uncontested) row.append(node('td', 'বিনা প্রতিদ্বন্দ্বিতায় নির্বাচিত'));
+      else if (!editing) row.append(node('td', number.format(votes)));
+      else {
+        const form = node('form');
+        form.className = 'edit';
+        const input = node('input');
+        Object.assign(input, {type:'text',inputMode:'numeric',required:true,value:number.format(votes)});
+        input.setAttribute('aria-label', candidate.name + ' কাগজের ভোট');
+        const save = node('button', 'সেভ');
+        form.append(input, save);
+        form.onsubmit = async event => {
+          event.preventDefault();
+          const digits = input.value.trim().replace(/[০-৯]/g, digit => String('০১২৩৪৫৬৭৮৯'.indexOf(digit)));
+          const count = Number(digits);
+          if (!/^\d+$/.test(digits) || count > 575) {
+            get('status').textContent = '০ থেকে ৫৭৫ এর মধ্যে পূর্ণসংখ্যা লিখুন।';
+            return;
+          }
+          save.disabled = true;
+          try {
+            if (!demo) await request({id:String(candidate.number),votes:count});
+            tally.set(candidate.number,count);
+            input.value = number.format(count);
+            get('status').textContent = candidate.name + ' এর ভোট সেভ হয়েছে।';
+          } catch (error) { get('status').textContent = error.message; }
+          finally { save.disabled = false; }
+        };
+        row.insertCell().append(form);
       }
     }
-    card.append(element('h2', office), table);
+    card.append(node('h2',office),table);
     cards.push(card);
   }
-  find('results').replaceChildren(...cards);
+  get('positions').replaceChildren(...cards);
 }
 
-async function refresh() {
-  try { render(await request()); }
-  catch (error) { find('status').textContent = error.message || 'সংযোগ বিচ্ছিন্ন।'; }
-}
+get('operator').onclick = () => {
+  if (!demo) location.href = '/operator';
+  else { editing = true; render(); }
+};
+get('viewer').onclick = () => {
+  if (!demo) location.href = '/';
+  else { editing = false; render(); }
+};
 
-function submit(id, action) {
-  find(id).addEventListener('submit', async event => {
+if (!demo && editing) {
+  const login = node('form');
+  const input = node('input');
+  input.type = 'password';
+  input.required = true;
+  input.setAttribute('aria-label','গণনাকারীর অ্যাক্সেস কী');
+  login.append(input,node('button','প্রবেশ করুন'));
+  get('status').before(login);
+  login.onsubmit = async event => {
     event.preventDefault();
-    if (busy) return;
-    busy = true;
-    const button = event.submitter;
-    button.disabled = true;
-    try { await action(); }
-    catch (error) { find('status').textContent = error.message; }
-    finally { busy = false; button.disabled = false; }
-  });
+    key = input.value;
+    try { await refresh(); login.remove(); get('status').textContent = ''; render(); }
+    catch (error) { key = ''; get('status').textContent = error.message; }
+  };
 }
-
-if (operator) {
-  find('heading').textContent = 'কাগজের ভোট এন্ট্রি';
-  find('status').textContent = 'অ্যাক্সেস কী দিয়ে প্রবেশ করুন।';
-  find('login').hidden = false;
-  submit('login', async () => {
-    key = find('key').value;
-    try { render(await request()); }
-    catch (error) { key = ''; throw error; }
-    find('key').value = '';
-  });
-  submit('baseline', async () => {
-    const rows = JSON.parse(await find('file').files[0].text());
-    if (!confirm('অনলাইনের চূড়ান্ত ফল সংরক্ষণ করবেন?')) return;
-    await request({ action: 'load', rows });
-    await refresh();
-  });
-  submit('ballot', async () => {
-    const choices = [...find('choices').querySelectorAll(':checked')].map(box => box.value);
-    const serial = find('serial').valueAsNumber;
-    if (!confirm('ব্যালট ' + number.format(serial) + ' · ' + number.format(choices.length) + 'টি নির্বাচন। সংরক্ষণ করবেন?')) return;
-    await request({ action: 'record', serial, choices });
-    find('ballot').reset();
-    find('serial').value = serial < 100000 ? serial + 1 : '';
-    find('serial').focus();
-    await refresh();
-  });
-} else {
+if (!demo && !editing) {
   async function poll() {
-    await refresh();
-    setTimeout(poll, 2500);
+    try { await refresh(); render(); get('status').textContent = ''; }
+    catch (error) { get('status').textContent = error.message; }
+    setTimeout(poll,3000);
   }
   poll();
 }
+render();

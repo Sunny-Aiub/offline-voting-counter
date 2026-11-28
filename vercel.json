@@ -1,1 +1,1 @@
-{"rewrites":[{"source":"/operator","destination":"/index.html"}]}
+{"functions":{"api/count.js":{"includeFiles":"candidate-ids.json"}},"rewrites":[{"source":"/operator","destination":"/index.html"}]}
