@@ -2,7 +2,7 @@
 
 The operator enters each contested candidate's cumulative paper ballot tally. The public display refreshes every three seconds and shows the current paper ballot tally immediately. The sample preview uses temporary browser state.
 
-- `/` — public paper ballot results
+- `/results` — public paper ballot results (also available at `/`)
 - `/operator` — authenticated counter
 - `/preview.html` — interactive sample
 

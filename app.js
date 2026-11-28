@@ -3,6 +3,8 @@ const roster = JSON.parse(get('data').textContent);
 const groups = Map.groupBy(roster, row => row.office);
 const number = new Intl.NumberFormat('bn-BD');
 const demo = location.pathname === '/preview.html';
+const navigation = get('viewer').closest('nav');
+if (!demo) navigation.remove();
 const tally = new Map();
 let editing = demo || location.pathname.replace(/\/$/, '') === '/operator';
 let published = demo;
@@ -46,8 +48,10 @@ async function refresh() {
 
 function render() {
   get('heading').textContent = editing ? 'কাগজের ব্যালট গণনা' : 'কাগজের ব্যালটের ফলাফল';
-  get('operator').setAttribute('aria-pressed', editing);
-  get('viewer').setAttribute('aria-pressed', !editing);
+  if (demo) {
+    get('operator').setAttribute('aria-pressed', editing);
+    get('viewer').setAttribute('aria-pressed', !editing);
+  }
   get('data-label').textContent = demo ? 'প্রিভিউ · নমুনা ভোটসংখ্যা' :
     !published ? (editing ? 'গণনাকারীর অ্যাক্সেস কী দিয়ে প্রবেশ করুন।' : 'ভোটের হিসাব লোড হচ্ছে…') :
     editing ? 'প্রতি প্রার্থীর এ পর্যন্ত গণনা করা মোট ভোট লিখুন।' : 'প্রার্থীভিত্তিক কাগজের ভোট';
@@ -111,14 +115,10 @@ function render() {
   get('positions').replaceChildren(...cards);
 }
 
-get('operator').onclick = () => {
-  if (!demo) location.href = '/operator';
-  else { editing = true; render(); }
-};
-get('viewer').onclick = () => {
-  if (!demo) location.href = '/';
-  else { editing = false; render(); }
-};
+if (demo) {
+  get('operator').onclick = () => { editing = true; render(); };
+  get('viewer').onclick = () => { editing = false; render(); };
+}
 
 if (!demo && editing) {
   const login = node('form');
