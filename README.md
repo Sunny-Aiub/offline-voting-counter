@@ -1,6 +1,6 @@
 # MZS paper ballot counter
 
-The operator enters each contested candidate's cumulative paper ballot tally. The public display refreshes every three seconds and releases the tally at 17:00 Asia/Dhaka on 28 November 2026. The sample preview uses temporary browser state.
+The operator enters each contested candidate's cumulative paper ballot tally. The public display refreshes every three seconds and shows the current paper ballot tally immediately. The sample preview uses temporary browser state.
 
 - `/` — public paper ballot results
 - `/operator` — authenticated counter

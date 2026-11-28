@@ -49,7 +49,7 @@ function render() {
   get('operator').setAttribute('aria-pressed', editing);
   get('viewer').setAttribute('aria-pressed', !editing);
   get('data-label').textContent = demo ? 'প্রিভিউ · নমুনা ভোটসংখ্যা' :
-    !published ? (editing ? 'গণনাকারীর অ্যাক্সেস কী দিয়ে প্রবেশ করুন।' : 'ফলাফল বিকেল ৫টায় প্রকাশ হবে (বাংলাদেশ সময়)।') :
+    !published ? (editing ? 'গণনাকারীর অ্যাক্সেস কী দিয়ে প্রবেশ করুন।' : 'ভোটের হিসাব লোড হচ্ছে…') :
     editing ? 'প্রতি প্রার্থীর এ পর্যন্ত গণনা করা মোট ভোট লিখুন।' : 'প্রার্থীভিত্তিক কাগজের ভোট';
   if (!published) return;
   const cards = [];

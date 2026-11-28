@@ -9,7 +9,6 @@ const pool = process.env.DATABASE_URL && new pg.Pool({
   connectionTimeoutMillis: 5000,
   statement_timeout: 5000
 });
-const publishAt = Date.parse('2026-11-28T17:00:00+06:00');
 
 function isOperator(req) {
   if (!process.env.OPERATOR_KEY) return false;
@@ -21,13 +20,12 @@ function isOperator(req) {
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
   const operator = isOperator(req);
-  const published = Date.now() >= publishAt;
+  const published = true;
   if ((req.method === 'POST' || req.query?.operator === '1') && !operator) {
     return res.status(401).json({error:'অ্যাক্সেস কী সঠিক নয়।'});
   }
   try {
     if (req.method === 'GET') {
-      if (!operator && !published) return res.json({published});
       const {rows} = await pool.query('select id, votes from paper_candidate_totals');
       const tally = Object.fromEntries(rows.filter(row => candidates.has(row.id)).map(row => [row.id,row.votes]));
       return res.json({published,operator,tally});
