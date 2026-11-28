@@ -1,15 +1,7 @@
-# MZS paper count
+# MZS offline voting counter
 
-Standalone 28 November 2026 counting app. Use a new PostgreSQL database and run schema.sql as the dedicated project database owner. Set DATABASE_URL to its pooled TLS connection string and set OPERATOR_KEY to a randomly generated secret of at least 32 bytes in the standalone Vercel project's production environment. Keep both values server-side.
+Standalone counting app for 28 November 2026. The public results page is at `/`, the operator page is at `/operator`, and the interactive sample is at `/preview.html`.
 
-At /operator, upload the commission's verified final online totals as a JSON array. Include every official candidate in ballot order. Field shape: {"id":"official-candidate-id","office":"official office name","name":"official candidate name","seats":1,"onlineVotes":0}. Use distinct IDs, and use the same seat limit for each candidate in an office. Confirm the official paper ballot selection rules before opening counting. The baseline is a one-time import. The app has no connection to the online election system.
+Set `DATABASE_URL` to the dedicated PostgreSQL database connection and configure `OPERATOR_KEY` as a server-side production secret. On a new database, apply `schema.sql` first. The Vercel build command `node migrate.mjs` applies `tally.sql` and copies the static site to the `public` output directory.
 
-Assign a separate sequential counting number to each anonymous paper ballot. Never enter voter identifiers. Save the selections once per ballot. If a save times out, retry the same number with the same selections. A different selection set with an already saved number is rejected. Empty selections record a counted ballot with no candidate votes.
-
-The root page polls every 2.5 seconds and releases combined counts from 17:00 Asia/Dhaka on election day.
-
-## Manual counting preview
-
-Open `preview.html` in a browser. This standalone preview includes the official candidate photos, online totals imported from a CSV with `ballot_no,online_votes`, and manual cumulative paper vote entry. The viewer sorts each contested office by combined votes. Candidates elected unopposed, including the four vice-presidents, show their elected status.
-
-The preview uses temporary browser state. The deployed app at `/` and `/operator` uses the PostgreSQL ballot-entry workflow described above.
+In the operator screen, upload verified online totals using the `ballot_no,online_votes` CSV columns. Enter each contested candidate's cumulative paper vote total and save. The public page refreshes every three seconds and releases the combined results at 17:00 Asia/Dhaka. The preview runs on sample data and keeps edits in browser memory.

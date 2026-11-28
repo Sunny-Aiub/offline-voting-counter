@@ -48,13 +48,28 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       if (req.query?.operator === '1' && !operator) return res.status(401).json({ error: 'অ্যাক্সেস কী সঠিক নয়।' });
       if (!operator && !published) return res.json({ published });
-      return res.json({ published, ...await rpc('count_snapshot') });
+      const snapshot = await rpc('count_snapshot');
+      const { rows } = await pool.query('select id, votes from count_candidate_tally');
+      const votes = new Map(rows.map(row => [row.id, row.votes]));
+      for (const candidate of snapshot.candidates) {
+        candidate.paperVotes = votes.get(candidate.id) ?? candidate.paperVotes;
+      }
+      return res.json({ published, operator, ...snapshot });
     }
     if (req.method !== 'POST') return res.status(405).end();
     if (!operator) return res.status(401).json({ error: 'অ্যাক্সেস কী সঠিক নয়।' });
     const { action, rows, serial, choices } = req.body || {};
     if (action === 'load' && validBaseline(rows)) {
       await rpc('count_load', { rows });
+    } else if (action === 'tally' && typeof req.body.id === 'string' &&
+        Number.isInteger(req.body.votes) && req.body.votes >= 0 && req.body.votes <= 575) {
+      const result = await pool.query(`
+        insert into count_candidate_tally (id, votes)
+        select c.id, $2::integer from count_candidate c where c.id = $1
+        and (select count(*) from count_candidate other where other.office = c.office) > c.seats
+        on conflict (id) do update set votes = excluded.votes
+      `, [req.body.id, req.body.votes]);
+      if (!result.rowCount) return res.status(409).json({error:'এন্ট্রি গ্রহণ করা হয়নি।'});
     } else if (action === 'record' && Number.isInteger(serial) && serial > 0 && serial <= 100000 &&
       Array.isArray(choices) && choices.length <= 250 &&
       choices.every(choice => typeof choice === 'string' && choice.length <= 160)) {
